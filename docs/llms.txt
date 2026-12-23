@@ -1,6 +1,6 @@
 # Iptv-epgV2
 
-> Free, open-source, auto-updated XMLTV Electronic Program Guide (EPG) feeds for Indian IPTV channels — supporting both JioTV Go (numeric channel IDs) and Open-EPG India. Refreshed automatically every 12 hours via GitHub Actions.
+> Free, open-source, auto-updated XMLTV Electronic Program Guide (EPG) feeds for Indian and Worldwide IPTV — supporting JioTV Go (numeric channel IDs), Open-EPG India, and 28 global regions. Refreshed automatically every 12 hours via GitHub Actions.
 
 Repository: https://github.com/AyushRao/Iptv-epgV2
 Landing page: https://ayushrao.github.io/Iptv-epgV2/
@@ -16,6 +16,11 @@ License: MIT
   - Format: domain-style IDs (e.g. `10TV.in`, `AajTak.in`)
   - Typical coverage: ~836 active Indian channels, ~69,000 programmes, 3–4 days, ~1.3 MB `.xml.gz`
   - Best for: general Indian M3U playlists, TiviMate, Kodi, OTT Navigator
+- **Worldwide EPG (28 regions across 6 continents, compressed XMLTV)**: https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz
+  - Format: domain-style IDs (`.us2`, `.uk`, `.ca`, `.de`, `.fr`, `.in`, `.au`, etc.)
+  - Coverage: US (`US2` + `US Sports`), CA, UK, IE, DE, FR, ES, IT, NL, PT, TR, IN, PK, AE, SA, QA, AU, NZ, SG, MY, ID, JP, KR, BR, MX, AR, ZA
+  - Typical coverage: ~10,986 channels, ~526,000 programmes, 3 days, ~19.6 MB `.xml.gz`
+  - Best for: global M3U playlists, international sports, news, and multi-country setups
 - **Open-EPG India (uncompressed XML)**: https://github.com/AyushRao/Iptv-epgV2/releases/download/OpenEPG/open-epg.xml
   - Best for: IPTV apps that do not support `.xml.gz`
 - **Legacy Epgv1 `guide.xml` (backwards-compatible Open-EPG India mirror)**: https://github.com/AyushRao/Iptv-epgV2/releases/download/Epgv1/guide.xml
@@ -25,7 +30,8 @@ License: MIT
 ## Quick Setup Examples
 
 - **M3U Header (JioTV Go)**: `#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/EpgForGo/epg.xml.gz"`
-- **M3U Header (Open-EPG)**: `#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/OpenEPG/open-epg.xml.gz"`
+- **M3U Header (Open-EPG India)**: `#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/OpenEPG/open-epg.xml.gz"`
+- **M3U Header (Worldwide)**: `#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz"`
 - **TiviMate**: Settings -> EPG -> EPG sources -> Add source -> paste `.xml.gz` URL -> set update interval to 12 hours.
 - **OTT Navigator**: Settings -> Provider / EPG -> Add EPG source -> paste `.xml.gz` URL -> reload guide.
 - **Kodi (PVR IPTV Simple Client)**: Add-ons -> My add-ons -> PVR clients -> PVR IPTV Simple Client -> Configure -> EPG -> Remote path -> paste `.xml.gz` URL.
@@ -33,6 +39,7 @@ License: MIT
 ## Technical Highlights
 
 - Zero external dependencies (pure Python 3 standard library builder in `scripts/build_epg.py`).
-- Direct JioTV Go API mode (v3.1 channels + v1.3 EPG, supports optional `JIO_PROXY` Indian proxy) with automatic fallback when geo-blocked (HTTP 450 outside India) to epgshare01 IN1 remapped to numeric JioTV IDs plus mitthu786/tvepg catch-up backfill.
-- UTC (`+0000`) normalized timestamps, HTTPS-upgraded JioTV icon URLs, deduplicated icons and programmes, atomic file writes, unit tests (`tests/test_build_epg.py`), and scheduled 12-hour GitHub Actions releases (`.github/workflows/update-epg.yml`).
+- Direct JioTV Go API mode (v3.1 channels + v1.3 EPG, optional `JIO_PROXY` Indian proxy) with automatic HTTP 450 fallback to epgshare01 IN1 + mitthu786/tvepg.
+- Streaming worldwide merger preserving strict XMLTV DTD ordering (`<channel>` before `<programme>`), keeping peak memory small and output fast (~19.6 MB `.gz` for 28 regions).
+- UTC (`+0000`) normalized timestamps, HTTPS-upgraded Jio/TMS icon URLs, deduplicated icons and programmes, atomic file writes, unit tests (`tests/test_build_epg.py`), and scheduled 12-hour GitHub Actions releases (`.github/workflows/update-epg.yml`).
 - Contains only publicly available Electronic Program Guide schedule metadata; does not host, proxy, or distribute any video streams.

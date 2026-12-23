@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Iptv-epgV2 — Clean India IPTV EPG for JioTV Go &amp; Open-EPG</title>
-  <meta name="description" content="Free auto-updated India IPTV EPG (XMLTV) URLs for JioTV Go and Open-EPG. Works with TiviMate, OTT Navigator, and Kodi. Updated every 12 hours." />
-  <meta name="keywords" content="India IPTV EPG, JioTV Go EPG, Open-EPG India, XMLTV URL, free Indian TV guide, TiviMate EPG India, OTT Navigator EPG, Kodi XMLTV India, epg.xml.gz, Iptv-epgV2" />
+  <meta name="description" content="Free auto-updated XMLTV EPG URLs for JioTV Go, Open-EPG India, and 28 Worldwide regions. Works with TiviMate, OTT Navigator, and Kodi. Updated every 12h." />
+  <meta name="keywords" content="India IPTV EPG, Worldwide IPTV EPG, JioTV Go EPG, Open-EPG India, XMLTV URL, free TV guide, TiviMate EPG, OTT Navigator EPG, Kodi XMLTV, worldwide.xml.gz, epg.xml.gz, Iptv-epgV2" />
   <meta name="author" content="AyushRao" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="google-site-verification" content="6eymDLWWgGGAaaFMvsLayRa7f5v34MnoViLastjl3fo" />
@@ -18,8 +18,8 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Iptv-epgV2" />
-  <meta property="og:title" content="Iptv-epgV2 — Clean India IPTV EPG for JioTV Go &amp; Open-EPG" />
-  <meta property="og:description" content="Copy-paste XMLTV EPG URLs refreshed every 12 hours via GitHub Actions. 1,143 JioTV Go channels and 836 Open-EPG India channels." />
+  <meta property="og:title" content="Iptv-epgV2 — Clean India &amp; Worldwide IPTV EPG" />
+  <meta property="og:description" content="Copy-paste XMLTV EPG URLs refreshed every 12 hours. JioTV Go (1,143 ch), Open-EPG India (836 ch), and Worldwide 28 regions (10,986 ch)." />
   <meta property="og:url" content="https://ayushrao.github.io/Iptv-epgV2/" />
   <meta property="og:image" content="https://ayushrao.github.io/Iptv-epgV2/og-preview.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -124,6 +124,27 @@
             "contentUrl": "https://github.com/AyushRao/Iptv-epgV2/releases/download/OpenEPG/open-epg.xml"
           }
         ]
+      },
+      {
+        "@type": "Dataset",
+        "name": "Iptv-epgV2 Worldwide XMLTV EPG (28 Regions)",
+        "description": "Auto-updated worldwide XMLTV Electronic Program Guide covering 28 regions across 6 continents (~10,986 channels, ~526,000 programmes, ~19.6 MB compressed).",
+        "url": "https://github.com/AyushRao/Iptv-epgV2/releases/tag/Worldwide",
+        "sameAs": "https://ayushrao.github.io/Iptv-epgV2/#feeds",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "inLanguage": "en",
+        "keywords": ["Worldwide IPTV EPG", "Global XMLTV", "TV Guide", "TiviMate", "Kodi"],
+        "creator": {
+          "@type": "Person",
+          "name": "AyushRao",
+          "url": "https://github.com/AyushRao"
+        },
+        "distribution": {
+          "@type": "DataDownload",
+          "encodingFormat": "application/gzip",
+          "contentUrl": "https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz"
+        }
       },
       {
         "@type": "FAQPage",
@@ -1025,9 +1046,9 @@
     <!-- Hero -->
     <section class="hero" aria-label="Introduction">
       <div class="hero-copy">
-        <h1>TV guides kept <em class="serif-em">clean</em> for Indian IPTV</h1>
+        <h1>TV guides kept <em class="serif-em">clean</em> for global IPTV</h1>
         <p class="hero-lead">
-          Iptv-epgV2 publishes XMLTV schedules for JioTV Go and Open-EPG India. Normalized to UTC, stripped of multi-language bloat, and rebuilt every twelve hours. No ads, no accounts, no streams hosted here.
+          Iptv-epgV2 publishes XMLTV schedules for JioTV Go, Open-EPG India, and 28 Worldwide regions. Normalized to UTC, stripped of bloat, and rebuilt every twelve hours. No ads, no accounts, no streams hosted here.
         </p>
         <div class="typewriter-row" aria-live="polite">
           <span id="typewriter"></span><span class="caret" aria-hidden="true"></span>
@@ -1040,9 +1061,9 @@
               <path d="m12 5 7 7-7 7" />
             </svg>
           </button>
-          <a href="#feeds" class="btn-underline">Browse Open-EPG</a>
+          <a href="#feeds" class="btn-underline">Browse Worldwide</a>
         </div>
-        <p class="hero-meta" id="hero-meta">1,143 JioTV Go · 836 Open-EPG · rebuilt every 12h</p>
+        <p class="hero-meta" id="hero-meta">1,143 JioTV Go · 836 India · 10,986 Worldwide · every 12h</p>
       </div>
 
       <!-- Ice-mint preview slip -->
@@ -1093,9 +1114,9 @@
         </div>
         <div>
           <div class="feature-row">
-            <h3>Two clean formats</h3>
+            <h3>Three clean formats</h3>
             <p>
-              Use <code class="inline">EpgForGo</code> for numeric JioTV Go IDs (<code class="inline">144</code>, <code class="inline">146</code>, <code class="inline">291</code>) with <code class="inline">catchup-id</code> support, or <code class="inline">OpenEPG</code> for domain-style IDs (<code class="inline">10TV.in</code>, <code class="inline">AajTak.in</code>).
+              <code class="inline">EpgForGo</code> for numeric JioTV Go IDs (<code class="inline">144</code>, <code class="inline">146</code>), <code class="inline">OpenEPG</code> for India (<code class="inline">AajTak.in</code>), and <code class="inline">Worldwide</code> for 28 regions across 6 continents (<code class="inline">.us2</code>, <code class="inline">.uk</code>, <code class="inline">.ca</code>, <code class="inline">.de</code>…).
             </p>
           </div>
           <div class="feature-row">
@@ -1161,6 +1182,19 @@
         <div class="table-row" role="row">
           <div class="row-idx" role="cell">03</div>
           <div class="row-main" role="cell">
+            <div class="row-title">Worldwide EPG (28 regions)</div>
+            <div class="row-sub">6 continents · 10,986 channels · 3 days (US2, UK, CA, EU, IN, AU, JP, BR, ZA…)</div>
+            <div class="row-url">releases/download/Worldwide/worldwide.xml.gz</div>
+          </div>
+          <div class="row-col-meta" role="cell" id="size-worldwide">19.57 MB · .gz</div>
+          <div role="cell">
+            <button type="button" class="copy-link" data-copy-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz" data-label="Copy URL">Copy URL</button>
+          </div>
+        </div>
+
+        <div class="table-row" role="row">
+          <div class="row-idx" role="cell">04</div>
+          <div class="row-main" role="cell">
             <div class="row-title">Open-EPG India (uncompressed)</div>
             <div class="row-sub">Plain XML for players that do not read gzip</div>
             <div class="row-url">releases/download/OpenEPG/open-epg.xml</div>
@@ -1172,7 +1206,7 @@
         </div>
 
         <div class="table-row" role="row">
-          <div class="row-idx" role="cell">04</div>
+          <div class="row-idx" role="cell">05</div>
           <div class="row-main" role="cell">
             <div class="row-title">Legacy Epgv1 guide.xml</div>
             <div class="row-sub">Backwards-compatible Open-EPG alias (8× smaller than old 143 MB file)</div>
@@ -1203,15 +1237,15 @@
         <div class="slip">
           <div class="setup-panel active" id="tab-m3u" role="tabpanel">
             <div class="slip-head">
-              <span class="slip-label">JioTV Go &amp; Open-EPG headers</span>
+              <span class="slip-label">JioTV Go &amp; Worldwide headers</span>
               <span class="slip-timer">.m3u</span>
             </div>
             <div class="slip-rule">
               <pre class="setup-code" id="m3u-jio">#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/EpgForGo/epg.xml.gz"
 #EXTINF:-1 tvg-id="144" group-title="Entertainment",Colors HD
 http://localhost:5001/live/144.m3u8</pre>
-              <pre class="setup-code">#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/OpenEPG/open-epg.xml.gz"
-#EXTINF:-1 tvg-id="AajTak.in" group-title="News",Aaj Tak
+              <pre class="setup-code">#EXTM3U x-tvg-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz"
+#EXTINF:-1 tvg-id="BBCOne.uk" group-title="UK",BBC One
 https://example.com/stream.m3u8</pre>
             </div>
             <div class="slip-foot">
@@ -1336,6 +1370,7 @@ https://example.com/stream.m3u8</pre>
       const phrases = [
         "numeric IDs for JioTV Go",
         "domain IDs for Open-EPG India",
+        "28 regions in one worldwide guide",
         "timestamps normalized to UTC",
         "rebuilt at 05:30 and 17:30 IST"
       ];
@@ -1432,13 +1467,16 @@ https://example.com/stream.m3u8</pre>
             } else if (rel.tag_name === "Epgv1" && a.name === "guide.xml") {
               const s = document.getElementById("size-legacy");
               if (s) s.textContent = fmtMB(a.size) + " · .xml";
+            } else if (rel.tag_name === "Worldwide" && a.name === "worldwide.xml.gz") {
+              const s = document.getElementById("size-worldwide");
+              if (s) s.textContent = fmtMB(a.size) + " · .gz";
             }
           });
         });
         if (newest) {
           const stamp = new Date(newest).toISOString().slice(0, 16).replace("T", " ") + " UTC";
           const m = document.getElementById("hero-meta");
-          if (m) m.textContent = "1,143 JioTV Go channels, 836 Open-EPG channels — updated " + stamp;
+          if (m) m.textContent = "1,143 JioTV Go · 836 India · 10,986 Worldwide · " + stamp;
           const status = document.getElementById("slip-status");
           if (status) status.textContent = "Updated " + stamp.slice(0, 10);
         }

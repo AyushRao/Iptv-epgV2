@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Check out repository
@@ -30,12 +30,13 @@ jobs:
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Build JioTV Go and Open-EPG guides
+      - name: Build JioTV Go, Open-EPG India, and Worldwide guides
         env:
           JIO_PROXY: ${{ secrets.JIO_PROXY }}
+          PYTHONUNBUFFERED: "1"
         run: |
           python3 scripts/build_epg.py \
-            --source both \
+            --source all \
             --jiotv-mode auto \
             --out-dir dist \
             --emit-guide-alias
@@ -50,28 +51,51 @@ jobs:
           manifest = json.loads((dist / "manifest.json").read_text())
           print(json.dumps(manifest, indent=2))
 
-          for gz_name in ("epg.xml.gz", "open-epg.xml.gz", "guide.xml.gz"):
+          for gz_name, min_ch, min_pr in (
+              ("epg.xml.gz", 100, 1000),
+              ("open-epg.xml.gz", 100, 1000),
+              ("guide.xml.gz", 100, 1000),
+              ("worldwide.xml.gz", 1000, 10000),
+          ):
               path = dist / gz_name
+              seen_ch = set()
+              progs = 0
+              orphans = 0
+              saw_prog = False
+              dtd_ok = True
               with gzip.open(path, "rb") as f:
-                  root = ET.fromstring(f.read())
-              chans = len(root.findall("channel"))
-              progs = len(root.findall("programme"))
-              print(f"OK {gz_name}: {chans} channels, {progs} programmes ({path.stat().st_size:,} bytes)")
-              assert chans >= 100 and progs >= 1000, f"Unexpectedly small output for {gz_name}"
+                  for _, elem in ET.iterparse(f, events=("end",)):
+                      if elem.tag == "channel":
+                          if saw_prog:
+                              dtd_ok = False
+                          seen_ch.add(elem.get("id", ""))
+                          elem.clear()
+                      elif elem.tag == "programme":
+                          saw_prog = True
+                          progs += 1
+                          if elem.get("channel", "") not in seen_ch:
+                              orphans += 1
+                          elem.clear()
+              print(
+                  f"OK {gz_name}: {len(seen_ch)} channels, {progs} programmes "
+                  f"({path.stat().st_size:,} bytes, dtd_ok={dtd_ok}, orphans={orphans})"
+              )
+              assert dtd_ok and orphans == 0
+              assert len(seen_ch) >= min_ch and progs >= min_pr
           PY
 
-      - name: Publish EpgForGo release (JioTV Go)
+      - name: Publish Worldwide release (28 regions)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
-          NOTES="Automated JioTV Go XMLTV EPG (numeric channel IDs). Last updated: ${DATE}."
-          if gh release view EpgForGo >/dev/null 2>&1; then
-            gh release edit EpgForGo --notes "$NOTES" --latest
+          NOTES="Automated Worldwide XMLTV EPG across 28 curated regions (US, US Sports, CA, UK, IE, DE, FR, ES, IT, NL, PT, TR, IN, PK, AE, SA, QA, AU, NZ, SG, MY, ID, JP, KR, BR, MX, AR, ZA). Last updated: ${DATE}."
+          if gh release view Worldwide >/dev/null 2>&1; then
+            gh release edit Worldwide --notes "$NOTES"
           else
-            gh release create EpgForGo --title "For JioTv-Go users" --notes "$NOTES" --latest
+            gh release create Worldwide --title "Worldwide EPG (28 regions)" --notes "$NOTES"
           fi
-          gh release upload EpgForGo dist/epg.xml.gz dist/manifest.json --clobber
+          gh release upload Worldwide dist/worldwide.xml.gz dist/manifest.json --clobber
 
       - name: Publish OpenEPG release (Open-EPG India)
         env:
@@ -98,3 +122,16 @@ jobs:
             gh release create Epgv1 --title "Epg V2 .1" --notes "$NOTES"
           fi
           gh release upload Epgv1 dist/guide.xml dist/guide.xml.gz dist/manifest.json --clobber
+
+      - name: Publish EpgForGo release (JioTV Go)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
+          NOTES="Automated JioTV Go XMLTV EPG (numeric channel IDs). Last updated: ${DATE}."
+          if gh release view EpgForGo >/dev/null 2>&1; then
+            gh release edit EpgForGo --notes "$NOTES" --latest
+          else
+            gh release create EpgForGo --title "For JioTv-Go users" --notes "$NOTES" --latest
+          fi
+          gh release upload EpgForGo dist/epg.xml.gz dist/manifest.json --clobber

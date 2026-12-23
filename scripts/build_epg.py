@@ -67,6 +67,39 @@ IPTV_ORG_JIO_URL = (
 # Open-EPG India feed
 OPEN_EPG_INDIA_URL = "https://www.open-epg.com/files/india.xml.gz"
 
+# Curated Worldwide EPG feeds (28 regions across 6 continents, TV-stick friendly).
+# Uses epgshare01 US2 (~6.4 MB) instead of Open-EPG US (~43.7 MB / 21k local feeds).
+WORLDWIDE_FEEDS: list[tuple[str, str]] = [
+    ("US", "https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"),
+    ("US Sports", "https://epgshare01.online/epgshare01/epg_ripper_US_SPORTS1.xml.gz"),
+    ("CA", "https://www.open-epg.com/files/canada.xml.gz"),
+    ("UK", "https://www.open-epg.com/files/unitedkingdom.xml.gz"),
+    ("IE", "https://www.open-epg.com/files/ireland.xml.gz"),
+    ("DE", "https://www.open-epg.com/files/germany.xml.gz"),
+    ("FR", "https://www.open-epg.com/files/france.xml.gz"),
+    ("ES", "https://www.open-epg.com/files/spain.xml.gz"),
+    ("IT", "https://www.open-epg.com/files/italy.xml.gz"),
+    ("NL", "https://www.open-epg.com/files/netherlands.xml.gz"),
+    ("PT", "https://www.open-epg.com/files/portugal.xml.gz"),
+    ("TR", "https://www.open-epg.com/files/turkey.xml.gz"),
+    ("IN", "https://www.open-epg.com/files/india.xml.gz"),
+    ("PK", "https://www.open-epg.com/files/pakistan.xml.gz"),
+    ("AE", "https://www.open-epg.com/files/uae.xml.gz"),
+    ("SA", "https://www.open-epg.com/files/saudiarabia.xml.gz"),
+    ("QA", "https://www.open-epg.com/files/qatar.xml.gz"),
+    ("AU", "https://www.open-epg.com/files/australia.xml.gz"),
+    ("NZ", "https://www.open-epg.com/files/newzealand.xml.gz"),
+    ("SG", "https://www.open-epg.com/files/singapore.xml.gz"),
+    ("MY", "https://www.open-epg.com/files/malaysia.xml.gz"),
+    ("ID", "https://www.open-epg.com/files/indonesia.xml.gz"),
+    ("JP", "https://www.open-epg.com/files/japan.xml.gz"),
+    ("KR", "https://www.open-epg.com/files/korea.xml.gz"),
+    ("BR", "https://www.open-epg.com/files/brazil.xml.gz"),
+    ("MX", "https://www.open-epg.com/files/mexico.xml.gz"),
+    ("AR", "https://www.open-epg.com/files/argentina.xml.gz"),
+    ("ZA", "https://www.open-epg.com/files/southafrica.xml.gz"),
+]
+
 REPO_URL = "https://github.com/AyushRao/Iptv-epgV2"
 XMLTV_TIME_FMT = "%Y%m%d%H%M%S +0000"
 BROWSER_UA = (
@@ -107,17 +140,20 @@ def normalize_name(name: str) -> str:
 
 
 def clean_open_epg_name(name: str) -> str:
-    """Strip Open-EPG's trailing '.in' country suffix from display names."""
+    """Strip Open-EPG's trailing 2-letter country suffix (e.g. '.in', '.uk') from display names."""
     cleaned = name.strip()
-    if cleaned.lower().endswith(".in") and len(cleaned) > 3:
-        cleaned = cleaned[:-3].strip()
+    m = re.match(r"^(.+)\.[a-zA-Z]{2}$", cleaned)
+    if m and m.group(1).strip():
+        return m.group(1).strip()
     return cleaned
 
 
 def upgrade_jio_url(url: str) -> str:
-    """Upgrade legacy http:// JioTV CDN URLs to https://."""
+    """Upgrade legacy http:// JioTV/TMS CDN URLs to https://."""
     u = url.strip()
-    if u.startswith("http://jiotv.catchup.cdn.jio.com/"):
+    if u.startswith("http://jiotv.catchup.cdn.jio.com/") or u.startswith(
+        "http://dtil.tmsimg.com/"
+    ):
         return "https://" + u[len("http://") :]
     return u
 
@@ -746,18 +782,360 @@ def fetch_open_epg_india(
     return channels, filtered, [OPEN_EPG_INDIA_URL]
 
 
+# --- Worldwide EPG streaming merger -------------------------------------------
+
+
+def _serialize_channel(ch: ChannelEntry) -> bytes:
+    parts = [f"<channel id={quoteattr(ch.channel_id)}>"]
+    parts.append(f"<display-name>{escape(ch.display_name)}</display-name>")
+    seen_icons: set[str] = set()
+    for ic in ch.icons:
+        ic_clean = ic.strip()
+        if ic_clean and ic_clean not in seen_icons:
+            seen_icons.add(ic_clean)
+            parts.append(f"<icon src={quoteattr(ic_clean)}/>")
+    parts.append("</channel>\n")
+    return "".join(parts).encode("utf-8")
+
+
+def _serialize_programme(p: ProgrammeEntry) -> bytes:
+    attrs = [
+        f"start={quoteattr(format_xmltv_time(p.start_utc))}",
+        f"stop={quoteattr(format_xmltv_time(p.stop_utc))}",
+        f"channel={quoteattr(p.channel_id)}",
+    ]
+    if p.catchup_id:
+        attrs.append(f"catchup-id={quoteattr(p.catchup_id)}")
+    parts = [f"<programme {' '.join(attrs)}>"]
+    parts.append(f"<title>{escape(p.title)}</title>")
+    if p.desc:
+        parts.append(f"<desc>{escape(p.desc)}</desc>")
+    if p.category:
+        parts.append(f"<category>{escape(p.category)}</category>")
+    if p.icon:
+        parts.append(f"<icon src={quoteattr(p.icon)}/>")
+    parts.append("</programme>\n")
+    return "".join(parts).encode("utf-8")
+
+
+def build_worldwide_xmltv_from_bytes(
+    feeds: list[tuple[str, bytes]],
+    out_gz: Path,
+    *,
+    now_utc: dt.datetime,
+    days_past: int,
+    days_future: int,
+    generated_date: str,
+) -> dict:
+    """Merge multiple XMLTV feeds with low memory, preserving XMLTV DTD ordering."""
+    import tempfile
+
+    out_gz.parent.mkdir(parents=True, exist_ok=True)
+    seen_channel_ids: set[str] = set()
+    total_channels = 0
+    total_programmes = 0
+    min_start: dt.datetime | None = None
+    max_stop: dt.datetime | None = None
+
+    with tempfile.NamedTemporaryFile(delete=False) as ch_tmp, tempfile.NamedTemporaryFile(
+        delete=False
+    ) as pr_tmp:
+        ch_path = Path(ch_tmp.name)
+        pr_path = Path(pr_tmp.name)
+
+        try:
+            for label, raw_xml in feeds:
+                try:
+                    root = parse_xml_bytes(raw_xml)
+                except ET.ParseError as exc:
+                    print(f"[Worldwide] Warning: failed to parse {label}: {exc}")
+                    continue
+
+                feed_channels: dict[str, ChannelEntry] = {}
+                for ch in root.findall("channel"):
+                    cid = (ch.get("id") or "").strip()
+                    if not cid or cid in seen_channel_ids or cid in feed_channels:
+                        continue
+                    dn = clean_open_epg_name(ch.findtext("display-name") or cid)
+                    icons = [
+                        upgrade_jio_url(ic.get("src", ""))
+                        for ic in ch.findall("icon")
+                        if ic.get("src")
+                    ]
+                    feed_channels[cid] = ChannelEntry(
+                        channel_id=cid,
+                        display_name=dn,
+                        icons=list(dict.fromkeys(icons))[:1],
+                    )
+
+                raw_progs: list[ProgrammeEntry] = []
+                for p in root.findall("programme"):
+                    cid = (p.get("channel") or "").strip()
+                    if cid not in feed_channels:
+                        continue
+                    start_utc = parse_xmltv_time(p.get("start"))
+                    stop_utc = parse_xmltv_time(p.get("stop"))
+                    title = (p.findtext("title") or "").strip()
+                    if not start_utc or not stop_utc or not title:
+                        continue
+                    icon_el = p.find("icon")
+                    icon_url = (
+                        upgrade_jio_url(icon_el.get("src", ""))
+                        if icon_el is not None and icon_el.get("src")
+                        else ""
+                    )
+                    raw_progs.append(
+                        ProgrammeEntry(
+                            channel_id=cid,
+                            start_utc=start_utc,
+                            stop_utc=stop_utc,
+                            title=title,
+                            desc=(p.findtext("desc") or "").strip(),
+                            category=clean_category(p.findtext("category")),
+                            icon=icon_url,
+                        )
+                    )
+
+                filtered = filter_and_dedupe_programmes(
+                    raw_progs,
+                    now_utc=now_utc,
+                    days_past=days_past,
+                    days_future=days_future,
+                )
+                active_ids = {p.channel_id for p in filtered}
+                if not active_ids:
+                    print(f"[Worldwide] Skipped {label}: 0 active programmes in window")
+                    continue
+
+                for cid in sorted(active_ids, key=str.lower):
+                    seen_channel_ids.add(cid)
+                    ch_tmp.write(_serialize_channel(feed_channels[cid]))
+                    total_channels += 1
+
+                for p in filtered:
+                    pr_tmp.write(_serialize_programme(p))
+                    total_programmes += 1
+                    if min_start is None or p.start_utc < min_start:
+                        min_start = p.start_utc
+                    if max_stop is None or p.stop_utc > max_stop:
+                        max_stop = p.stop_utc
+
+                print(f"[Worldwide] {label}: +{len(active_ids)} channels, +{len(filtered)} programmes")
+                # Free parsed DOM promptly before next feed
+                root.clear()
+                del root, feed_channels, raw_progs, filtered
+
+            ch_tmp.flush()
+            pr_tmp.flush()
+        except Exception:
+            ch_path.unlink(missing_ok=True)
+            pr_path.unlink(missing_ok=True)
+            raise
+
+    tmp_gz = out_gz.with_suffix(out_gz.suffix + ".tmp")
+    header = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE tv SYSTEM "xmltv.dtd">\n'
+        f'<tv date={quoteattr(generated_date)} '
+        'generator-info-name="Iptv-epgV2 (Worldwide)" '
+        f'generator-info-url={quoteattr(REPO_URL)}>\n'
+    ).encode("utf-8")
+    try:
+        with gzip.open(tmp_gz, "wb", compresslevel=6) as gz:
+            gz.write(header)
+            for src in (ch_path, pr_path):
+                with src.open("rb") as f:
+                    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                        gz.write(chunk)
+            gz.write(b"</tv>\n")
+        os.replace(tmp_gz, out_gz)
+    finally:
+        ch_path.unlink(missing_ok=True)
+        pr_path.unlink(missing_ok=True)
+
+    return {
+        "channels": total_channels,
+        "programmes": total_programmes,
+        "coverage_utc": (
+            [format_xmltv_time(min_start), format_xmltv_time(max_stop)]
+            if min_start and max_stop
+            else []
+        ),
+    }
+
+
+def build_worldwide_epg(
+    out_dir: Path,
+    *,
+    now_utc: dt.datetime,
+    days_past: int,
+    days_future: int,
+    generated_date: str,
+) -> tuple[dict, int]:
+    """Download curated global feeds sequentially to keep peak memory small."""
+    import tempfile
+
+    sources_used: list[str] = []
+    out_gz = out_dir / "worldwide.xml.gz"
+    seen_channel_ids: set[str] = set()
+    total_channels = 0
+    total_programmes = 0
+    min_start: dt.datetime | None = None
+    max_stop: dt.datetime | None = None
+
+    with tempfile.NamedTemporaryFile(delete=False) as ch_tmp, tempfile.NamedTemporaryFile(
+        delete=False
+    ) as pr_tmp:
+        ch_path = Path(ch_tmp.name)
+        pr_path = Path(pr_tmp.name)
+        try:
+            for label, url in WORLDWIDE_FEEDS:
+                try:
+                    raw = gunzip_if_needed(http_get(url, timeout=30))
+                    root = parse_xml_bytes(raw)
+                    del raw
+                except Exception as exc:
+                    print(f"[Worldwide] Warning: skipped {label} ({exc})", flush=True)
+                    continue
+
+                feed_channels: dict[str, ChannelEntry] = {}
+                for ch in root.findall("channel"):
+                    cid = (ch.get("id") or "").strip()
+                    if not cid or cid in seen_channel_ids or cid in feed_channels:
+                        continue
+                    dn = clean_open_epg_name(ch.findtext("display-name") or cid)
+                    icons = [
+                        upgrade_jio_url(ic.get("src", ""))
+                        for ic in ch.findall("icon")
+                        if ic.get("src")
+                    ]
+                    feed_channels[cid] = ChannelEntry(
+                        channel_id=cid,
+                        display_name=dn,
+                        icons=list(dict.fromkeys(icons))[:1],
+                    )
+
+                raw_progs: list[ProgrammeEntry] = []
+                for p in root.findall("programme"):
+                    cid = (p.get("channel") or "").strip()
+                    if cid not in feed_channels:
+                        continue
+                    start_utc = parse_xmltv_time(p.get("start"))
+                    stop_utc = parse_xmltv_time(p.get("stop"))
+                    title = (p.findtext("title") or "").strip()
+                    if not start_utc or not stop_utc or not title:
+                        continue
+                    icon_el = p.find("icon")
+                    icon_url = (
+                        upgrade_jio_url(icon_el.get("src", ""))
+                        if icon_el is not None and icon_el.get("src")
+                        else ""
+                    )
+                    raw_progs.append(
+                        ProgrammeEntry(
+                            channel_id=cid,
+                            start_utc=start_utc,
+                            stop_utc=stop_utc,
+                            title=title,
+                            desc=(p.findtext("desc") or "").strip(),
+                            category=clean_category(p.findtext("category")),
+                            icon=icon_url,
+                        )
+                    )
+
+                filtered = filter_and_dedupe_programmes(
+                    raw_progs,
+                    now_utc=now_utc,
+                    days_past=days_past,
+                    days_future=days_future,
+                )
+                active_ids = {p.channel_id for p in filtered}
+                if active_ids:
+                    sources_used.append(url)
+                    for cid in sorted(active_ids, key=str.lower):
+                        seen_channel_ids.add(cid)
+                        ch_tmp.write(_serialize_channel(feed_channels[cid]))
+                        total_channels += 1
+                    for p in filtered:
+                        pr_tmp.write(_serialize_programme(p))
+                        total_programmes += 1
+                        if min_start is None or p.start_utc < min_start:
+                            min_start = p.start_utc
+                        if max_stop is None or p.stop_utc > max_stop:
+                            max_stop = p.stop_utc
+                    print(
+                        f"[Worldwide] {label}: +{len(active_ids)} channels, +{len(filtered)} programmes",
+                        flush=True,
+                    )
+                else:
+                    print(f"[Worldwide] {label}: 0 active programmes in window", flush=True)
+
+                root.clear()
+                del root, feed_channels, raw_progs, filtered
+
+            ch_tmp.flush()
+            pr_tmp.flush()
+        except Exception:
+            ch_path.unlink(missing_ok=True)
+            pr_path.unlink(missing_ok=True)
+            raise
+
+    tmp_gz = out_gz.with_suffix(out_gz.suffix + ".tmp")
+    header = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE tv SYSTEM "xmltv.dtd">\n'
+        f'<tv date={quoteattr(generated_date)} '
+        'generator-info-name="Iptv-epgV2 (Worldwide)" '
+        f'generator-info-url={quoteattr(REPO_URL)}>\n'
+    ).encode("utf-8")
+    try:
+        with gzip.open(tmp_gz, "wb", compresslevel=6) as gz:
+            gz.write(header)
+            for src in (ch_path, pr_path):
+                with src.open("rb") as f:
+                    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                        gz.write(chunk)
+            gz.write(b"</tv>\n")
+        os.replace(tmp_gz, out_gz)
+    finally:
+        ch_path.unlink(missing_ok=True)
+        pr_path.unlink(missing_ok=True)
+
+    summary = {
+        "name": "Worldwide EPG (28 regions)",
+        "sources": sources_used,
+        "regions_succeeded": len(sources_used),
+        "regions_configured": len(WORLDWIDE_FEEDS),
+        "channels": total_channels,
+        "programmes": total_programmes,
+        "coverage_utc": (
+            [format_xmltv_time(min_start), format_xmltv_time(max_stop)]
+            if min_start and max_stop
+            else []
+        ),
+        "files": [
+            {
+                "name": out_gz.name,
+                "size_bytes": out_gz.stat().st_size,
+                "sha256": sha256_file(out_gz),
+            }
+        ],
+    }
+    return summary, total_channels
+
+
 # --- CLI entry point ----------------------------------------------------------
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Build fresh XMLTV EPG files for JioTV Go and Open-EPG (India)."
+        description="Build fresh XMLTV EPG files for JioTV Go, Open-EPG (India), and Worldwide."
     )
     parser.add_argument(
         "--source",
-        choices=("both", "jiotv", "open-epg"),
+        choices=("both", "jiotv", "open-epg", "worldwide", "all"),
         default="both",
-        help="Which EPG dataset(s) to build (default: both).",
+        help="Which EPG dataset(s) to build (default: both = JioTV + Open-EPG India; all includes worldwide).",
     )
     parser.add_argument(
         "--jiotv-mode",
@@ -782,6 +1160,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=7,
         help="Keep programmes starting within the next N days (default: 7).",
+    )
+    parser.add_argument(
+        "--worldwide-days-past",
+        type=int,
+        default=0,
+        help="Keep worldwide programmes ending within the last N days (default: 0).",
+    )
+    parser.add_argument(
+        "--worldwide-days-future",
+        type=int,
+        default=3,
+        help="Keep worldwide programmes starting within the next N days (default: 3).",
     )
     parser.add_argument(
         "--direct-workers",
@@ -823,7 +1213,7 @@ def main(argv: list[str] | None = None) -> int:
         "datasets": {},
     }
 
-    if args.source in ("both", "jiotv"):
+    if args.source in ("both", "all", "jiotv"):
         jio_channels: dict[str, ChannelEntry] | None = None
         jio_programmes: list[ProgrammeEntry] = []
         jio_sources: list[str] = []
@@ -884,7 +1274,7 @@ def main(argv: list[str] | None = None) -> int:
             f"-> {', '.join(f.name for f in jio_files)}"
         )
 
-    if args.source in ("both", "open-epg"):
+    if args.source in ("both", "all", "open-epg"):
         open_channels, open_programmes, open_sources = fetch_open_epg_india(
             now_utc=now_utc,
             days_past=args.days_past,
@@ -928,6 +1318,29 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[Open-EPG] Done: {len(open_channels)} channels, {len(open_programmes)} programmes "
             f"-> {', '.join(f.name for f in open_files)}"
+        )
+
+    if args.source in ("all", "worldwide"):
+        world_summary, world_count = build_worldwide_epg(
+            out_dir,
+            now_utc=now_utc,
+            days_past=args.worldwide_days_past,
+            days_future=args.worldwide_days_future,
+            generated_date=generated_date,
+        )
+        if world_count < args.min_channels:
+            print(
+                f"[ERROR] Worldwide produced only {world_count} channels "
+                f"(minimum {args.min_channels})",
+                file=sys.stderr,
+            )
+            return 1
+        manifest["datasets"]["worldwide"] = world_summary
+        print(
+            f"[Worldwide] Done: {world_summary['channels']} channels, "
+            f"{world_summary['programmes']} programmes "
+            f"({world_summary['regions_succeeded']}/{world_summary['regions_configured']} regions) "
+            "-> worldwide.xml.gz"
         )
 
     manifest_path = out_dir / "manifest.json"

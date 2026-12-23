@@ -24,6 +24,9 @@ class TestHelpers(unittest.TestCase):
     def test_clean_open_epg_name(self) -> None:
         self.assertEqual(be.clean_open_epg_name("10 TV.in"), "10 TV")
         self.assertEqual(be.clean_open_epg_name("Star Plus.IN"), "Star Plus")
+        self.assertEqual(be.clean_open_epg_name("BBC One.uk"), "BBC One")
+        self.assertEqual(be.clean_open_epg_name("ZDF.de"), "ZDF")
+        self.assertEqual(be.clean_open_epg_name("Example.com"), "Example.com")
         self.assertEqual(be.clean_open_epg_name("BBC World"), "BBC World")
         self.assertEqual(be.clean_open_epg_name(".in"), ".in")
 
@@ -165,6 +168,57 @@ class TestIdMappingAndDedupe(unittest.TestCase):
         self.assertEqual(p_elems[0].get("catchup-id"), "999")
         self.assertEqual(p_elems[1].findtext("title"), "News & Views")
         self.assertEqual(p_elems[1].find("title").get("lang"), "en")
+
+
+class TestWorldwideMerge(unittest.TestCase):
+    def test_merge_preserves_dtd_order_and_dedupes(self) -> None:
+        import gzip
+        import tempfile
+
+        now = dt.datetime(2026, 12, 23, 12, 0, tzinfo=dt.timezone.utc)
+        feed_a = (
+            b'<tv>'
+            b'<channel id="BBCOne.uk"><display-name>BBC One.uk</display-name>'
+            b'<icon src="http://dtil.tmsimg.com/assets/bbc.png"/></channel>'
+            b'<channel id="Empty.uk"><display-name>Empty.uk</display-name></channel>'
+            b'<programme channel="BBCOne.uk" start="20261223120000 +0000" stop="20261223130000 +0000">'
+            b'<title>News</title></programme>'
+            b'<programme channel="BBCOne.uk" start="20261220120000 +0000" stop="20261220130000 +0000">'
+            b'<title>Old News</title></programme>'
+            b'</tv>'
+        )
+        feed_b = (
+            b'<tv>'
+            b'<channel id="BBCOne.uk"><display-name>Duplicate</display-name></channel>'
+            b'<channel id="AajTak.in"><display-name>Aaj Tak.in</display-name></channel>'
+            b'<programme channel="AajTak.in" start="20261223130000 +0000" stop="20261223140000 +0000">'
+            b'<title>Headlines</title></programme>'
+            b'</tv>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out_gz = Path(tmp) / "worldwide.xml.gz"
+            stats = be.build_worldwide_xmltv_from_bytes(
+                [("UK", feed_a), ("IN", feed_b)],
+                out_gz,
+                now_utc=now,
+                days_past=0,
+                days_future=3,
+                generated_date="20261223",
+            )
+            self.assertEqual(stats["channels"], 2)
+            self.assertEqual(stats["programmes"], 2)
+            with gzip.open(out_gz, "rb") as f:
+                root = ET.fromstring(f.read())
+            tags = [el.tag for el in root]
+            # Strict XMLTV DTD order: all channels before all programmes
+            self.assertEqual(tags, ["channel", "channel", "programme", "programme"])
+            ids = [el.get("id") for el in root.findall("channel")]
+            self.assertEqual(ids, ["BBCOne.uk", "AajTak.in"])
+            self.assertEqual(root.findall("channel")[0].findtext("display-name"), "BBC One")
+            self.assertEqual(
+                root.findall("channel")[0].find("icon").get("src"),
+                "https://dtil.tmsimg.com/assets/bbc.png",
+            )
 
 
 if __name__ == "__main__":
