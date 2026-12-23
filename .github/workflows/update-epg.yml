@@ -1,0 +1,100 @@
+name: Update EPG Releases
+
+on:
+  schedule:
+    # Runs at 00:00 and 12:00 UTC (05:30 and 17:30 IST)
+    - cron: "0 0,12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-epg
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build JioTV Go and Open-EPG guides
+        env:
+          JIO_PROXY: ${{ secrets.JIO_PROXY }}
+        run: |
+          python3 scripts/build_epg.py \
+            --source both \
+            --jiotv-mode auto \
+            --out-dir dist \
+            --emit-guide-alias
+
+      - name: Validate generated XMLTV files
+        run: |
+          python3 - <<'PY'
+          import gzip, json, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          dist = Path("dist")
+          manifest = json.loads((dist / "manifest.json").read_text())
+          print(json.dumps(manifest, indent=2))
+
+          for gz_name in ("epg.xml.gz", "open-epg.xml.gz", "guide.xml.gz"):
+              path = dist / gz_name
+              with gzip.open(path, "rb") as f:
+                  root = ET.fromstring(f.read())
+              chans = len(root.findall("channel"))
+              progs = len(root.findall("programme"))
+              print(f"OK {gz_name}: {chans} channels, {progs} programmes ({path.stat().st_size:,} bytes)")
+              assert chans >= 100 and progs >= 1000, f"Unexpectedly small output for {gz_name}"
+          PY
+
+      - name: Publish EpgForGo release (JioTV Go)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
+          NOTES="Automated JioTV Go XMLTV EPG (numeric channel IDs). Last updated: ${DATE}."
+          if gh release view EpgForGo >/dev/null 2>&1; then
+            gh release edit EpgForGo --notes "$NOTES" --latest
+          else
+            gh release create EpgForGo --title "For JioTv-Go users" --notes "$NOTES" --latest
+          fi
+          gh release upload EpgForGo dist/epg.xml.gz dist/manifest.json --clobber
+
+      - name: Publish OpenEPG release (Open-EPG India)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
+          NOTES="Automated Open-EPG India XMLTV EPG. Use open-epg.xml.gz for fastest loading. Last updated: ${DATE}."
+          if gh release view OpenEPG >/dev/null 2>&1; then
+            gh release edit OpenEPG --notes "$NOTES"
+          else
+            gh release create OpenEPG --title "Open-EPG India" --notes "$NOTES"
+          fi
+          gh release upload OpenEPG dist/open-epg.xml.gz dist/open-epg.xml dist/manifest.json --clobber
+
+      - name: Refresh Epgv1 release (legacy guide.xml URL)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
+          NOTES="Updated Open-EPG India XMLTV feed (replaces the oversized multi-language guide.xml). Last updated: ${DATE}."
+          if gh release view Epgv1 >/dev/null 2>&1; then
+            gh release edit Epgv1 --notes "$NOTES"
+          else
+            gh release create Epgv1 --title "Epg V2 .1" --notes "$NOTES"
+          fi
+          gh release upload Epgv1 dist/guide.xml dist/guide.xml.gz dist/manifest.json --clobber
