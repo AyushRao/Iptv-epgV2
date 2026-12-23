@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Iptv-epgV2 — Clean India IPTV EPG for JioTV Go &amp; Open-EPG</title>
-  <meta name="description" content="Free, open-source, auto-updated XMLTV Electronic Program Guide (EPG) URLs for Indian IPTV channels. Supports JioTV Go (numeric IDs with catch-up) and Open-EPG India. Works with TiviMate, OTT Navigator, and Kodi. Refreshed every 12 hours." />
+  <meta name="description" content="Free auto-updated India IPTV EPG (XMLTV) URLs for JioTV Go and Open-EPG. Works with TiviMate, OTT Navigator, and Kodi. Updated every 12 hours." />
   <meta name="keywords" content="India IPTV EPG, JioTV Go EPG, Open-EPG India, XMLTV URL, free Indian TV guide, TiviMate EPG India, OTT Navigator EPG, Kodi XMLTV India, epg.xml.gz, Iptv-epgV2" />
   <meta name="author" content="AyushRao" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23eafbfa'/%3E%3Crect x='7' y='9' width='12' height='3.5' rx='1.75' fill='%23007a82'/%3E%3Crect x='13' y='14.25' width='12' height='3.5' rx='1.75' fill='%23007a82' opacity='.75'/%3E%3Crect x='7' y='19.5' width='16' height='3.5' rx='1.75' fill='%23007a82'/%3E%3C/svg%3E" />
   <link rel="canonical" href="https://ayushrao.github.io/Iptv-epgV2/" />
@@ -15,33 +15,56 @@
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Iptv-epgV2" />
   <meta property="og:title" content="Iptv-epgV2 — Clean India IPTV EPG for JioTV Go &amp; Open-EPG" />
   <meta property="og:description" content="Copy-paste XMLTV EPG URLs refreshed every 12 hours via GitHub Actions. 1,143 JioTV Go channels and 836 Open-EPG India channels." />
   <meta property="og:url" content="https://ayushrao.github.io/Iptv-epgV2/" />
   <meta property="og:image" content="https://ayushrao.github.io/Iptv-epgV2/og-preview.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1344" />
+  <meta property="og:image:height" content="756" />
+  <meta property="og:image:alt" content="Iptv-epgV2 clean ice-mint TV schedule card preview" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Iptv-epgV2 — Clean India IPTV EPG (JioTV Go &amp; Open-EPG)" />
   <meta name="twitter:description" content="Auto-updated XMLTV TV guides for Indian IPTV channels. Works with JioTV Go, TiviMate, OTT Navigator, and Kodi." />
   <meta name="twitter:image" content="https://ayushrao.github.io/Iptv-epgV2/og-preview.jpg" />
+  <meta name="twitter:image:alt" content="Iptv-epgV2 clean ice-mint TV schedule card preview" />
 
   <!-- Typography matching editorial utility aesthetic -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,700&display=swap" rel="stylesheet" />
 
-  <!-- Structured Data (Google & AI Search) -->
+  <!-- Structured Data (Google Search, Dataset Search & AI Search) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        "@id": "https://ayushrao.github.io/Iptv-epgV2/#website",
+        "name": "Iptv-epgV2",
+        "url": "https://ayushrao.github.io/Iptv-epgV2/",
+        "description": "Free auto-updated India IPTV EPG (XMLTV) URLs for JioTV Go and Open-EPG India.",
+        "inLanguage": "en",
+        "publisher": {
+          "@type": "Person",
+          "name": "AyushRao",
+          "url": "https://github.com/AyushRao"
+        }
+      },
+      {
         "@type": "SoftwareSourceCode",
+        "@id": "https://ayushrao.github.io/Iptv-epgV2/#software",
         "name": "Iptv-epgV2",
         "url": "https://ayushrao.github.io/Iptv-epgV2/",
         "codeRepository": "https://github.com/AyushRao/Iptv-epgV2",
+        "sameAs": [
+          "https://github.com/AyushRao/Iptv-epgV2"
+        ],
         "description": "Zero-dependency Python XMLTV EPG generator and auto-updated GitHub Releases pipeline for Indian IPTV channels (JioTV Go numeric IDs and Open-EPG India).",
         "programmingLanguage": "Python",
         "license": "https://opensource.org/licenses/MIT",
@@ -54,11 +77,19 @@
       {
         "@type": "Dataset",
         "name": "Iptv-epgV2 JioTV Go XMLTV EPG",
-        "description": "Auto-updated XMLTV TV guide for JioTV Go with numeric channel IDs, descriptions, categories, HTTPS logos, and catch-up IDs.",
+        "description": "Auto-updated XMLTV Electronic Program Guide for JioTV Go with numeric channel IDs, descriptions, categories, HTTPS logos, and catch-up IDs.",
         "url": "https://github.com/AyushRao/Iptv-epgV2/releases/tag/EpgForGo",
+        "sameAs": "https://ayushrao.github.io/Iptv-epgV2/#feeds",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
+        "inLanguage": "en",
+        "keywords": ["India IPTV EPG", "JioTV Go", "XMLTV", "TV Guide", "catch-up"],
         "temporalCoverage": "2026-12/..",
+        "creator": {
+          "@type": "Person",
+          "name": "AyushRao",
+          "url": "https://github.com/AyushRao"
+        },
         "distribution": {
           "@type": "DataDownload",
           "encodingFormat": "application/gzip",
@@ -70,8 +101,16 @@
         "name": "Iptv-epgV2 Open-EPG India XMLTV EPG",
         "description": "Compact, auto-updated Open-EPG India XMLTV schedule guide optimized for TiviMate, OTT Navigator, and Kodi.",
         "url": "https://github.com/AyushRao/Iptv-epgV2/releases/tag/OpenEPG",
+        "sameAs": "https://ayushrao.github.io/Iptv-epgV2/#feeds",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
+        "inLanguage": "en",
+        "keywords": ["Open-EPG India", "XMLTV", "India IPTV EPG", "TiviMate", "Kodi"],
+        "creator": {
+          "@type": "Person",
+          "name": "AyushRao",
+          "url": "https://github.com/AyushRao"
+        },
         "distribution": [
           {
             "@type": "DataDownload",
