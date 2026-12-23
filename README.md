@@ -1,13 +1,18 @@
 <div align="center">
 
+<img src="docs/og-preview.jpg" alt="Iptv-epgV2 Banner" width="760" />
+
 # 📺 Iptv-epgV2
 
 **Free, auto-updated XMLTV TV guides for Indian IPTV — ready for JioTV Go and Open-EPG.**
 
+[![Website](https://img.shields.io/badge/website-ayushrao.github.io-06b6d4)](https://ayushrao.github.io/Iptv-epgV2/)
 [![Update EPG Releases](https://github.com/AyushRao/Iptv-epgV2/actions/workflows/update-epg.yml/badge.svg)](https://github.com/AyushRao/Iptv-epgV2/actions/workflows/update-epg.yml)
 [![Latest Release](https://img.shields.io/github/v/release/AyushRao/Iptv-epgV2?label=latest&color=blue)](https://github.com/AyushRao/Iptv-epgV2/releases)
 [![Refresh Schedule](https://img.shields.io/badge/updates-every%2012h-success)](#how-it-works)
-[![Python Stdlib](https://img.shields.io/badge/deps-zero%20(Python%20stdlib)-informational)](#run-locally)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+
+*One-click copy page: **[ayushrao.github.io/Iptv-epgV2](https://ayushrao.github.io/Iptv-epgV2/)** · AI index: [`llms.txt`](https://ayushrao.github.io/Iptv-epgV2/llms.txt)*
 
 *Paste one link into your IPTV player and get schedules, descriptions, categories, logos, and catch-up metadata — refreshed automatically at **05:30 IST** and **17:30 IST**.*
 
