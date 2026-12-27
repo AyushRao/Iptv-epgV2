@@ -1,0 +1,5 @@
+# Enables GitHub's native "Sponsor" button on the repository.
+# Uncomment the line below once GitHub Sponsors is enabled for @AyushRao:
+# github: [AyushRao]
+custom:
+  - https://ayushrao.github.io/Iptv-epgV2/#support
