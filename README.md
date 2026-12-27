@@ -133,6 +133,14 @@ JIO_PROXY=http://your-proxy:port python3 scripts/build_epg.py --source jiotv --j
 
 ---
 
+## ☕ Support
+
+These EPG feeds are free with no ads. If they saved you time and you'd like to chip in:
+
+- **UPI (India):** `ayushmastagar-1@okaxis` · [Copy UPI ID / open UPI app](https://ayushrao.github.io/Iptv-epgV2/#support)
+
+---
+
 ## ⚖️ Disclaimer & Credits
 
 This repository only aggregates publicly available Electronic Program Guide (TV schedule metadata) and does **not** host, proxy, or distribute any video streams.
