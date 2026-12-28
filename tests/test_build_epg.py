@@ -221,5 +221,71 @@ class TestWorldwideMerge(unittest.TestCase):
             )
 
 
+class TestIptvOrgCategory(unittest.TestCase):
+    def test_parse_iptv_org_m3u_and_normalize(self) -> None:
+        m3u = (
+            '#EXTM3U x-tvg-url="https://epg.kanya.io/us/guide.xml.gz"\n'
+            '#EXTINF:-1 tvg-id="AajTak.in@SD" tvg-logo="https://img/aaj.png" group-title="News",Aaj Tak (720p) [Geo-blocked]\n'
+            "https://example.com/aaj.m3u8\n"
+            '#EXTINF:-1 tvg-id="BBCOne.uk@HD" tvg-logo="https://img/bbc.png" group-title="General",BBC One HD (1080p)\n'
+            "https://example.com/bbc.m3u8\n"
+        )
+        meta, by_cc = be.parse_iptv_org_m3u(m3u)
+        self.assertEqual(meta["AajTak.in@SD"], ("Aaj Tak", "https://img/aaj.png"))
+        self.assertEqual(meta["BBCOne.uk@HD"], ("BBC One HD", "https://img/bbc.png"))
+        self.assertIn("AajTak.in@SD", by_cc[("in", "aajtak")])
+        self.assertIn("BBCOne.uk@HD", by_cc[("uk", "bbcone")])
+        self.assertEqual(be.normalize_m3u_match_name("BBC One HD (1080p) [Geo-blocked]"), "bbcone")
+
+    def test_build_mjh_mappings(self) -> None:
+        guides = [
+            {"site": "i.mjh.nz", "channel": "ABCKids.au", "feed": "Sydney", "site_id": "au/Sydney/epg#mjh-abc-kids"},
+            {"site": "i.mjh.nz", "channel": "NotInM3u.us", "feed": "SD", "site_id": "Plex/us#123"},
+            {"site": "other.tv", "channel": "ABCKids.au", "feed": "Sydney", "site_id": "x#y"},
+        ]
+        res = be.build_mjh_mappings(guides, {"ABCKids.au@Sydney"})
+        self.assertEqual(res, {"au/Sydney/epg": {"mjh-abc-kids": ["ABCKids.au@Sydney"]}})
+
+    def test_emit_remapped_from_root(self) -> None:
+        import io
+
+        now = dt.datetime(2026, 12, 28, 12, 0, tzinfo=dt.timezone.utc)
+        root = ET.fromstring(
+            '<tv>'
+            '<channel id="mjh-bbc"><display-name>BBC One</display-name>'
+            '<icon src="http://dtil.tmsimg.com/assets/bbc.png"/></channel>'
+            '<channel id="mjh-dup"><display-name>Already Covered</display-name></channel>'
+            '<programme channel="mjh-bbc" start="20261228130000 +0000" stop="20261228140000 +0000">'
+            '<title>News</title></programme>'
+            '<programme channel="mjh-dup" start="20261228130000 +0000" stop="20261228140000 +0000">'
+            '<title>Skip Me</title></programme>'
+            '</tv>'
+        )
+        m3u_meta = {
+            "BBCOne.uk@HD": ("BBC One HD", ""),
+            "Dup.uk@SD": ("Dup", ""),
+        }
+        covered = {"Dup.uk@SD"}
+        ch_buf, pr_buf = io.BytesIO(), io.BytesIO()
+        ach, apr, ms, me = be._emit_remapped_from_root(
+            root,
+            lambda sid, _dn: ["BBCOne.uk@HD"] if sid == "mjh-bbc" else ["Dup.uk@SD"],
+            m3u_meta,
+            covered,
+            ch_buf,
+            pr_buf,
+            now_utc=now,
+            days_past=0,
+            days_future=2,
+        )
+        self.assertEqual((ach, apr), (1, 1))
+        self.assertIn("BBCOne.uk@HD", covered)
+        self.assertIn(b'https://dtil.tmsimg.com/assets/bbc.png', ch_buf.getvalue())
+        self.assertIn(b'channel="BBCOne.uk@HD"', pr_buf.getvalue())
+        self.assertNotIn(b"Skip Me", pr_buf.getvalue())
+        self.assertIsNotNone(ms)
+        self.assertIsNotNone(me)
+
+
 if __name__ == "__main__":
     unittest.main()

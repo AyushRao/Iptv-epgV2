@@ -100,6 +100,12 @@ WORLDWIDE_FEEDS: list[tuple[str, str]] = [
     ("ZA", "https://www.open-epg.com/files/southafrica.xml.gz"),
 ]
 
+# iptv-org index.category.m3u exact-tvg-id EPG sources
+IPTV_ORG_CATEGORY_M3U_URL = "https://iptv-org.github.io/iptv/index.category.m3u"
+IPTV_ORG_GUIDES_API_URL = "https://iptv-org.github.io/api/guides.json"
+MJH_RAW_BASE = "https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master"
+KANYA_US_EPG_URL = "https://epg.kanya.io/us/guide.xml.gz"
+
 REPO_URL = "https://github.com/AyushRao/Iptv-epgV2"
 XMLTV_TIME_FMT = "%Y%m%d%H%M%S +0000"
 BROWSER_UA = (
@@ -964,6 +970,105 @@ def build_worldwide_xmltv_from_bytes(
     }
 
 
+def _emit_remapped_from_root(
+    root: ET.Element,
+    target_for_channel,
+    m3u_meta: dict[str, tuple[str, str]],
+    covered_ids: set[str],
+    ch_tmp,
+    pr_tmp,
+    *,
+    now_utc: dt.datetime,
+    days_past: int,
+    days_future: int,
+) -> tuple[int, int, dt.datetime | None, dt.datetime | None]:
+    """Remap matching uncovered channels from an already-parsed XMLTV root."""
+    src_to_targets: dict[str, list[str]] = {}
+    src_icons: dict[str, str] = {}
+
+    for ch in root.findall("channel"):
+        src_id = (ch.get("id") or "").strip()
+        if not src_id:
+            continue
+        dn = (ch.findtext("display-name") or "").strip()
+        ic = ch.find("icon")
+        if ic is not None and ic.get("src"):
+            src_icons[src_id] = upgrade_jio_url(ic.get("src", ""))
+        targets = [t for t in target_for_channel(src_id, dn) if t not in covered_ids]
+        if targets:
+            src_to_targets[src_id] = list(dict.fromkeys(targets))
+
+    if not src_to_targets:
+        return 0, 0, None, None
+
+    remapped_progs: list[ProgrammeEntry] = []
+    for p in root.findall("programme"):
+        src_id = (p.get("channel") or "").strip()
+        targets = src_to_targets.get(src_id)
+        if not targets:
+            continue
+        start_utc = parse_xmltv_time(p.get("start"))
+        stop_utc = parse_xmltv_time(p.get("stop"))
+        title = (p.findtext("title") or "").strip()
+        if not start_utc or not stop_utc or not title:
+            continue
+        desc = (p.findtext("desc") or "").strip()
+        cat = clean_category(p.findtext("category"))
+        ic = p.find("icon")
+        icon_url = upgrade_jio_url(ic.get("src", "")) if ic is not None and ic.get("src") else ""
+        for tid in targets:
+            remapped_progs.append(
+                ProgrammeEntry(
+                    channel_id=tid,
+                    start_utc=start_utc,
+                    stop_utc=stop_utc,
+                    title=title,
+                    desc=desc,
+                    category=cat,
+                    icon=icon_url,
+                )
+            )
+
+    filtered = filter_and_dedupe_programmes(
+        remapped_progs, now_utc=now_utc, days_past=days_past, days_future=days_future
+    )
+    active_targets = {p.channel_id for p in filtered}
+    if not active_targets:
+        return 0, 0, None, None
+
+    target_src_icon: dict[str, str] = {}
+    for src_id, targets in src_to_targets.items():
+        if src_id in src_icons:
+            for tid in targets:
+                target_src_icon.setdefault(tid, src_icons[src_id])
+
+    added_ch = 0
+    for tid in sorted(active_targets):
+        if tid in covered_ids:
+            continue
+        covered_ids.add(tid)
+        dn, logo = m3u_meta.get(tid, (tid, ""))
+        if logo:
+            icons = [upgrade_jio_url(logo)]
+        elif tid in target_src_icon:
+            icons = [target_src_icon[tid]]
+        else:
+            icons = []
+        ch_tmp.write(_serialize_channel(ChannelEntry(channel_id=tid, display_name=dn, icons=icons)))
+        added_ch += 1
+
+    min_s: dt.datetime | None = None
+    max_e: dt.datetime | None = None
+    for p in filtered:
+        pr_tmp.write(_serialize_programme(p))
+        if min_s is None or p.start_utc < min_s:
+            min_s = p.start_utc
+        if max_e is None or p.stop_utc > max_e:
+            max_e = p.stop_utc
+
+    return added_ch, len(filtered), min_s, max_e
+
+
 def build_worldwide_epg(
     out_dir: Path,
     *,
@@ -972,16 +1077,51 @@ def build_worldwide_epg(
     days_future: int,
     generated_date: str,
 ) -> tuple[dict, int]:
-    """Download curated global feeds sequentially to keep peak memory small."""
+    """Download global feeds sequentially into worldwide.xml.gz with exact @feed IDs."""
     import tempfile
 
+    # Best-effort load of exact playlist IDs and official i.mjh.nz mappings.
+    m3u_meta: dict[str, tuple[str, str]] = {}
+    by_cc_norm: dict[tuple[str, str], list[str]] = {}
+    target_ids: set[str] = set()
+    mjh_map: dict[str, dict[str, list[str]]] = {}
+    try:
+        m3u_text = http_get(IPTV_ORG_CATEGORY_M3U_URL, timeout=30).decode("utf-8", errors="replace")
+        m3u_meta, by_cc_norm = parse_iptv_org_m3u(m3u_text)
+        target_ids = set(m3u_meta.keys())
+        guides = json.loads(http_get(IPTV_ORG_GUIDES_API_URL, timeout=45))
+        mjh_map = build_mjh_mappings(guides, target_ids)
+        del guides
+        print(
+            f"[Worldwide] Feed-ID index loaded: {len(target_ids)} targets, "
+            f"{len(mjh_map)} i.mjh.nz feeds",
+            flush=True,
+        )
+    except Exception as exc:
+        print(
+            f"[Worldwide] Warning: feed-ID index unavailable ({exc}); "
+            "building base 28 regions only",
+            flush=True,
+        )
+
     sources_used: list[str] = []
+    regions_succeeded = 0
+    extra_sources_succeeded = 0
     out_gz = out_dir / "worldwide.xml.gz"
     seen_channel_ids: set[str] = set()
     total_channels = 0
     total_programmes = 0
     min_start: dt.datetime | None = None
     max_stop: dt.datetime | None = None
+    # Keep extra exact-matched aliases slightly tighter so the gzip stays TV-stick friendly.
+    alias_days_future = min(days_future, 2)
+
+    def _update_window(ms: dt.datetime | None, me: dt.datetime | None) -> None:
+        nonlocal min_start, max_stop
+        if ms and (min_start is None or ms < min_start):
+            min_start = ms
+        if me and (max_stop is None or me > max_stop):
+            max_stop = me
 
     with tempfile.NamedTemporaryFile(delete=False) as ch_tmp, tempfile.NamedTemporaryFile(
         delete=False
@@ -989,6 +1129,71 @@ def build_worldwide_epg(
         ch_path = Path(ch_tmp.name)
         pr_path = Path(pr_tmp.name)
         try:
+            # 1. Exact-mapped i.mjh.nz feeds (highest precision, run before fuzzy region fills)
+            mjh_ch_total = 0
+            for prefix, id_map in sorted(mjh_map.items(), key=lambda kv: -len(kv[1])):
+                url = f"{MJH_RAW_BASE}/{prefix}.xml.gz"
+                try:
+                    raw = gunzip_if_needed(http_get(url, timeout=25))
+                    root = parse_xml_bytes(raw)
+                    del raw
+                    ach, apr, ms, me = _emit_remapped_from_root(
+                        root,
+                        lambda sid, _dn, m=id_map: m.get(sid, []),
+                        m3u_meta,
+                        seen_channel_ids,
+                        ch_tmp,
+                        pr_tmp,
+                        now_utc=now_utc,
+                        days_past=days_past,
+                        days_future=alias_days_future,
+                    )
+                    root.clear()
+                    del root
+                    if ach:
+                        mjh_ch_total += ach
+                        total_channels += ach
+                        total_programmes += apr
+                        extra_sources_succeeded += 1
+                        sources_used.append(url)
+                        _update_window(ms, me)
+                        print(f"[Worldwide] mjh {prefix}: +{ach} ch, +{apr} pr", flush=True)
+                except Exception as exc:
+                    print(f"[Worldwide] Warning: skipped mjh {prefix} ({exc})", flush=True)
+            if mjh_map:
+                print(f"[Worldwide] i.mjh.nz total: +{mjh_ch_total} exact channels", flush=True)
+
+            # 2. epg.kanya.io US exact tvg-id matches
+            if target_ids:
+                try:
+                    raw = gunzip_if_needed(http_get(KANYA_US_EPG_URL, timeout=30))
+                    root = parse_xml_bytes(raw)
+                    del raw
+                    ach, apr, ms, me = _emit_remapped_from_root(
+                        root,
+                        lambda sid, _dn: [sid] if sid in target_ids else [],
+                        m3u_meta,
+                        seen_channel_ids,
+                        ch_tmp,
+                        pr_tmp,
+                        now_utc=now_utc,
+                        days_past=days_past,
+                        days_future=alias_days_future,
+                    )
+                    root.clear()
+                    del root
+                    if ach:
+                        total_channels += ach
+                        total_programmes += apr
+                        extra_sources_succeeded += 1
+                        sources_used.append(KANYA_US_EPG_URL)
+                        _update_window(ms, me)
+                        print(f"[Worldwide] kanya US: +{ach} ch, +{apr} pr", flush=True)
+                except Exception as exc:
+                    print(f"[Worldwide] Warning: skipped kanya US ({exc})", flush=True)
+
+            # 3. 28 regional Worldwide feeds (single download & parse: base IDs + exact @feed fill)
+            alias_ww_total = 0
             for label, url in WORLDWIDE_FEEDS:
                 try:
                     raw = gunzip_if_needed(http_get(url, timeout=30))
@@ -1051,6 +1256,7 @@ def build_worldwide_epg(
                 )
                 active_ids = {p.channel_id for p in filtered}
                 if active_ids:
+                    regions_succeeded += 1
                     sources_used.append(url)
                     for cid in sorted(active_ids, key=str.lower):
                         seen_channel_ids.add(cid)
@@ -1059,10 +1265,7 @@ def build_worldwide_epg(
                     for p in filtered:
                         pr_tmp.write(_serialize_programme(p))
                         total_programmes += 1
-                        if min_start is None or p.start_utc < min_start:
-                            min_start = p.start_utc
-                        if max_stop is None or p.stop_utc > max_stop:
-                            max_stop = p.stop_utc
+                        _update_window(p.start_utc, p.stop_utc)
                     print(
                         f"[Worldwide] {label}: +{len(active_ids)} channels, +{len(filtered)} programmes",
                         flush=True,
@@ -1070,8 +1273,51 @@ def build_worldwide_epg(
                 else:
                     print(f"[Worldwide] {label}: 0 active programmes in window", flush=True)
 
+                # Reuse the same parsed DOM to fill uncovered exact @feed IDs.
+                if by_cc_norm:
+                    def _match_ww(src_id: str, dn: str) -> list[str]:
+                        cc = src_id.rsplit(".", 1)[1].lower() if "." in src_id else ""
+                        if cc == "us2":
+                            cc = "us"
+                        stem = src_id.rsplit(".", 1)[0] if "." in src_id else src_id
+                        hits: list[str] = []
+                        for key in (
+                            (cc, normalize_m3u_match_name(dn)),
+                            (cc, normalize_m3u_match_name(stem)),
+                        ):
+                            if key[1] and key in by_cc_norm:
+                                hits.extend(by_cc_norm[key])
+                        return hits
+
+                    ach, apr, ms, me = _emit_remapped_from_root(
+                        root,
+                        _match_ww,
+                        m3u_meta,
+                        seen_channel_ids,
+                        ch_tmp,
+                        pr_tmp,
+                        now_utc=now_utc,
+                        days_past=days_past,
+                        days_future=alias_days_future,
+                    )
+                    if ach:
+                        alias_ww_total += ach
+                        total_channels += ach
+                        total_programmes += apr
+                        _update_window(ms, me)
+                        print(f"[Worldwide] {label} @feed fill: +{ach} ch, +{apr} pr", flush=True)
+
                 root.clear()
                 del root, feed_channels, raw_progs, filtered
+
+            if target_ids:
+                matched_now = len(seen_channel_ids & target_ids)
+                print(
+                    f"[Worldwide] Exact @feed coverage: {matched_now}/{len(target_ids)} "
+                    f"({round(matched_now / len(target_ids) * 100, 1)}%, "
+                    f"+{alias_ww_total} from 28-region fill)",
+                    flush=True,
+                )
 
             ch_tmp.flush()
             pr_tmp.flush()
@@ -1101,13 +1347,19 @@ def build_worldwide_epg(
         ch_path.unlink(missing_ok=True)
         pr_path.unlink(missing_ok=True)
 
+    matched_targets = len(seen_channel_ids & target_ids) if target_ids else 0
+    matched_pct = round(matched_targets / len(target_ids) * 100, 1) if target_ids else 0.0
     summary = {
-        "name": "Worldwide EPG (28 regions)",
+        "name": "Worldwide EPG (28 regions + exact @feed IDs)",
         "sources": sources_used,
-        "regions_succeeded": len(sources_used),
+        "regions_succeeded": regions_succeeded,
         "regions_configured": len(WORLDWIDE_FEEDS),
+        "extra_sources_succeeded": extra_sources_succeeded,
         "channels": total_channels,
         "programmes": total_programmes,
+        "exact_feed_matched": matched_targets,
+        "exact_feed_total": len(target_ids),
+        "exact_feed_pct": matched_pct,
         "coverage_utc": (
             [format_xmltv_time(min_start), format_xmltv_time(max_stop)]
             if min_start and max_stop
@@ -1122,6 +1374,81 @@ def build_worldwide_epg(
         ],
     }
     return summary, total_channels
+
+
+# --- iptv-org index.category.m3u EPG builder ----------------------------------
+
+
+def normalize_m3u_match_name(name: str) -> str:
+    """Normalize display name or base channel ID for cross-provider matching."""
+    s = re.sub(r"\(\d+p\)|\[[^\]]*\]", "", name)
+    s = re.sub(r"\b(hd|sd|fhd|uhd|4k)\b", "", s, flags=re.IGNORECASE)
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+
+def parse_iptv_org_m3u(
+    m3u_text: str,
+) -> tuple[dict[str, tuple[str, str]], dict[tuple[str, str], list[str]]]:
+    """Parse an iptv-org M3U playlist into channel metadata and (cc, norm_name) lookup."""
+    channels: dict[str, tuple[str, str]] = {}
+    by_cc_norm: dict[tuple[str, str], list[str]] = {}
+
+    for line in m3u_text.splitlines():
+        if not line.startswith("#EXTINF"):
+            continue
+        m_id = re.search(r'tvg-id="([^"]+)"', line)
+        if not m_id:
+            continue
+        tid = m_id.group(1).strip()
+        if not tid or tid in channels:
+            continue
+        m_logo = re.search(r'tvg-logo="([^"]*)"', line)
+        logo = m_logo.group(1).strip() if m_logo else ""
+        raw_name = line.rsplit(",", 1)[-1].strip()
+        display_name = re.sub(r"\s*\(\d+p\)|\s*\[[^\]]*\]", "", raw_name).strip() or tid
+        channels[tid] = (display_name, logo)
+
+        base = tid.split("@", 1)[0]
+        if "." in base:
+            stem, cc = base.rsplit(".", 1)
+            cc = cc.lower()
+            for key_name in {
+                normalize_m3u_match_name(raw_name),
+                normalize_m3u_match_name(stem),
+            }:
+                if key_name:
+                    by_cc_norm.setdefault((cc, key_name), []).append(tid)
+
+    return channels, by_cc_norm
+
+
+def build_mjh_mappings(
+    guides: list[dict], target_ids: set[str]
+) -> dict[str, dict[str, list[str]]]:
+    """Build {mjh_prefix: {raw_site_id: [exact_target_tvg_id, ...]}} from iptv-org guides.json."""
+    mapping: dict[str, dict[str, list[str]]] = {}
+    for g in guides:
+        if g.get("site") != "i.mjh.nz":
+            continue
+        ch = (g.get("channel") or "").strip()
+        if not ch:
+            continue
+        feed = (g.get("feed") or "").strip()
+        target_id = f"{ch}@{feed}" if feed else ch
+        if target_id not in target_ids:
+            continue
+        sid = (g.get("site_id") or "").strip()
+        if "#" not in sid:
+            continue
+        prefix, raw_sid = sid.split("#", 1)
+        prefix = prefix.strip()
+        raw_sid = raw_sid.strip()
+        if not prefix or not raw_sid:
+            continue
+        bucket = mapping.setdefault(prefix, {}).setdefault(raw_sid, [])
+        if target_id not in bucket:
+            bucket.append(target_id)
+    return mapping
 
 
 # --- CLI entry point ----------------------------------------------------------
@@ -1339,9 +1666,11 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[Worldwide] Done: {world_summary['channels']} channels, "
             f"{world_summary['programmes']} programmes "
-            f"({world_summary['regions_succeeded']}/{world_summary['regions_configured']} regions) "
+            f"({world_summary['regions_succeeded']}/{world_summary['regions_configured']} regions, "
+            f"{world_summary['exact_feed_matched']}/{world_summary['exact_feed_total']} exact @feed IDs) "
             "-> worldwide.xml.gz"
         )
+
 
     manifest_path = out_dir / "manifest.json"
     atomic_write_bytes(manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))

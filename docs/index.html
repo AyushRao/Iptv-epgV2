@@ -19,7 +19,7 @@
   <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Iptv-epgV2" />
   <meta property="og:title" content="Iptv-epgV2 — Clean India &amp; Worldwide IPTV EPG" />
-  <meta property="og:description" content="Copy-paste XMLTV EPG URLs refreshed every 12 hours. JioTV Go (1,143 ch), Open-EPG India (836 ch), and Worldwide 28 regions (10,986 ch)." />
+  <meta property="og:description" content="Copy-paste XMLTV EPG URLs refreshed every 12 hours. JioTV Go (1,143 ch), Open-EPG India (836 ch), and Worldwide (12,607 ch)." />
   <meta property="og:url" content="https://ayushrao.github.io/Iptv-epgV2/" />
   <meta property="og:image" content="https://ayushrao.github.io/Iptv-epgV2/og-preview.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -128,7 +128,7 @@
       {
         "@type": "Dataset",
         "name": "Iptv-epgV2 Worldwide XMLTV EPG (28 Regions)",
-        "description": "Auto-updated worldwide XMLTV Electronic Program Guide covering 28 regions across 6 continents (~10,986 channels, ~526,000 programmes, ~19.6 MB compressed).",
+        "description": "Auto-updated worldwide XMLTV Electronic Program Guide covering 28 regions across 6 continents plus exact @SD/@HD feed IDs via i.mjh.nz and epg.kanya.io US (~12,607 channels, ~598,000 programmes, ~22.2 MB compressed).",
         "url": "https://github.com/AyushRao/Iptv-epgV2/releases/tag/Worldwide",
         "sameAs": "https://ayushrao.github.io/Iptv-epgV2/#feeds",
         "license": "https://opensource.org/licenses/MIT",
@@ -1064,7 +1064,7 @@
           </button>
           <a href="#feeds" class="btn-underline">Browse Worldwide</a>
         </div>
-        <p class="hero-meta" id="hero-meta">1,143 JioTV Go · 836 India · 10,986 Worldwide · every 12h</p>
+        <p class="hero-meta" id="hero-meta">1,143 JioTV Go · 836 India · 12,607 Worldwide · every 12h</p>
       </div>
 
       <!-- Ice-mint preview slip -->
@@ -1117,7 +1117,7 @@
           <div class="feature-row">
             <h3>Three clean formats</h3>
             <p>
-              <code class="inline">EpgForGo</code> for numeric JioTV Go IDs (<code class="inline">144</code>, <code class="inline">146</code>), <code class="inline">OpenEPG</code> for India (<code class="inline">AajTak.in</code>), and <code class="inline">Worldwide</code> for 28 regions across 6 continents (<code class="inline">.us2</code>, <code class="inline">.uk</code>, <code class="inline">.ca</code>, <code class="inline">.de</code>…).
+              <code class="inline">EpgForGo</code> for numeric JioTV Go IDs (<code class="inline">144</code>, <code class="inline">146</code>), <code class="inline">OpenEPG</code> for India (<code class="inline">AajTak.in</code>), and <code class="inline">Worldwide</code> for 28 regions plus exact <code class="inline">@SD</code>/<code class="inline">@HD</code> IDs (<code class="inline">.us2</code>, <code class="inline">.uk</code>, <code class="inline">.in</code>…).
             </p>
           </div>
           <div class="feature-row">
@@ -1184,10 +1184,10 @@
           <div class="row-idx" role="cell">03</div>
           <div class="row-main" role="cell">
             <div class="row-title">Worldwide EPG (28 regions)</div>
-            <div class="row-sub">6 continents · 10,986 channels · 3 days (US2, UK, CA, EU, IN, AU, JP, BR, ZA…)</div>
+            <div class="row-sub">6 continents · 12,607 channels · 2–3 days + exact @SD/@HD IDs (i.mjh.nz, kanya US…)</div>
             <div class="row-url">releases/download/Worldwide/worldwide.xml.gz</div>
           </div>
-          <div class="row-col-meta" role="cell" id="size-worldwide">19.57 MB · .gz</div>
+          <div class="row-col-meta" role="cell" id="size-worldwide">22.18 MB · .gz</div>
           <div role="cell">
             <button type="button" class="copy-link" data-copy-url="https://github.com/AyushRao/Iptv-epgV2/releases/download/Worldwide/worldwide.xml.gz" data-label="Copy URL">Copy URL</button>
           </div>
@@ -1508,7 +1508,7 @@ https://example.com/stream.m3u8</pre>
         if (newest) {
           const stamp = new Date(newest).toISOString().slice(0, 16).replace("T", " ") + " UTC";
           const m = document.getElementById("hero-meta");
-          if (m) m.textContent = "1,143 JioTV Go · 836 India · 10,986 Worldwide · " + stamp;
+          if (m) m.textContent = "1,143 JioTV Go · 836 India · 12,607 Worldwide · " + stamp;
           const status = document.getElementById("slip-status");
           if (status) status.textContent = "Updated " + stamp.slice(0, 10);
         }
