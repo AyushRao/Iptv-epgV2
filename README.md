@@ -56,18 +56,19 @@ https://github.com/AyushRao/Iptv-epgV2/releases/download/Epgv1/guide.xml
 | --- | --- | --- | --- | ---: | --- |
 | **JioTV Go** | [`EpgForGo`](https://github.com/AyushRao/Iptv-epgV2/releases/tag/EpgForGo) | Numeric (`144`, `146`, `291`) | ~1,143 channels · 112k+ programmes · 4–5 days | ~2.9 MB `.gz` | JioTV Go, TiviMate, OTT Navigator |
 | **Open-EPG India** | [`OpenEPG`](https://github.com/AyushRao/Iptv-epgV2/releases/tag/OpenEPG) | Domain (`10TV.in`, `AajTak.in`) | ~836 channels · 69k+ programmes · 3–4 days | ~1.3 MB `.gz` / ~18 MB `.xml` | Indian M3U playlists, Kodi, TiviMate |
-| **Worldwide (28 regions)** | [`Worldwide`](https://github.com/AyushRao/Iptv-epgV2/releases/tag/Worldwide) | Domain (`.us2`, `.uk`, `.ca`, `.in`, etc.) | ~10,986 channels · 526k+ programmes · 3 days | ~19.6 MB `.gz` | Global M3U playlists, international sports & news |
+| **Worldwide (28 regions)** | [`Worldwide`](https://github.com/AyushRao/Iptv-epgV2/releases/tag/Worldwide) | Domain + `@SD`/`@HD` (`.us2`, `.uk`, `.in`, `@SD`, `@HD`) | ~12,607 channels · 598k+ programmes · 2–3 days | ~22.2 MB `.gz` | Global M3U playlists, international sports, FAST & news |
 | **Legacy `guide.xml`** | [`Epgv1`](https://github.com/AyushRao/Iptv-epgV2/releases/tag/Epgv1) | Domain (`10TV.in`, `AajTak.in`) | Mirror of Open-EPG India | ~1.3 MB `.gz` / ~18 MB `.xml` | Existing setups using the old `Epgv1` URL |
 
 Every release includes a **`manifest.json`** file with the build timestamp, exact channel/programme counts, UTC date range, file sizes, and SHA-256 checksums.
 
-### Worldwide EPG Coverage (28 Regions)
+### Worldwide EPG Coverage (28 Regions + Exact `@feed` IDs)
 - **North America:** United States (`US2` national channels + `US Sports` — skips the bloated 43 MB local-affiliate dump), Canada
 - **Europe:** UK, Ireland, Germany, France, Spain, Italy, Netherlands, Portugal, Turkey
 - **South Asia:** India, Pakistan
 - **Middle East:** UAE, Saudi Arabia, Qatar
 - **Asia-Pacific:** Australia, New Zealand, Singapore, Malaysia, Indonesia, Japan, South Korea
 - **Latin America & Africa:** Brazil, Mexico, Argentina, South Africa
+- **Exact `@feed` IDs (`@SD`, `@HD`, `@Sydney`, etc.):** Automatically enriched with 28 `i.mjh.nz` feeds (PlutoTV, Plex, Roku, SamsungTVPlus, SkyGo, AU regions, MeTV), `epg.kanya.io` US, and single-pass normalized matching across the 28 regional feeds (**2,343 / 11,124** exact matches = **21.1%** on category-style global playlists — up from 4.2% with US-only guides).
 
 ---
 
@@ -106,7 +107,7 @@ The entire pipeline lives in [`scripts/build_epg.py`](scripts/build_epg.py) (pur
 
 1. **JioTV Go (`epg.xml.gz`):** Tries direct JioTV Go API (v3.1/v1.3, optional `JIO_PROXY`) first; falls back automatically when HTTP `450` geo-blocked to `epgshare01` IN1 (remapped to numeric JioTV IDs) + `mitthu786/tvepg` (extra channels + `catchup-id`).
 2. **Open-EPG India (`open-epg.xml.gz` / `open-epg.xml` / `guide.xml`):** Fetches `open-epg.com/files/india.xml.gz`, normalizes timestamps to UTC, cleans trailing `.in` suffixes from `<display-name>`, and prunes empty channels.
-3. **Worldwide (`worldwide.xml.gz`):** Streams 28 global feeds one at a time to keep peak memory small, preserves strict XMLTV DTD ordering (all `<channel>` before all `<programme>`), strips trailing 2-letter country suffixes from display names, upgrades legacy `http://` Jio/TMS icons to `https://`, and trims to a lean 3-day window (~19.6 MB `.gz`).
+3. **Worldwide (`worldwide.xml.gz`):** Streams 28 global feeds plus 28 `i.mjh.nz` feeds and `epg.kanya.io` US one at a time to keep peak memory small, preserves strict XMLTV DTD ordering (all `<channel>` before all `<programme>`), adds exact `@SD`/`@HD` feed-ID aliases in a single pass, upgrades legacy `http://` Jio/TMS icons to `https://`, and keeps output lean (~22.2 MB `.gz`).
 
 ---
 
