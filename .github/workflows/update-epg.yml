@@ -84,16 +84,16 @@ jobs:
               assert len(seen_ch) >= min_ch and progs >= min_pr
           PY
 
-      - name: Publish Worldwide release (28 regions + exact @feed IDs)
+      - name: Publish Worldwide release (28 regions + exact feed IDs)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
-          NOTES="Automated Worldwide XMLTV EPG across 28 curated regions (US, US Sports, CA, UK, IE, DE, FR, ES, IT, NL, PT, TR, IN, PK, AE, SA, QA, AU, NZ, SG, MY, ID, JP, KR, BR, MX, AR, ZA) plus exact @SD/@HD feed-ID coverage via i.mjh.nz and epg.kanya.io US. Last updated: ${DATE}."
+          NOTES="Automated Worldwide XMLTV EPG across 28 curated regions (US, US Sports, CA, UK, IE, DE, FR, ES, IT, NL, PT, TR, IN, PK, AE, SA, QA, AU, NZ, SG, MY, ID, JP, KR, BR, MX, AR, ZA) plus exact SD/HD feed-ID coverage via i.mjh.nz and epg.kanya.io US. Last updated: ${DATE}."
           if gh release view Worldwide >/dev/null 2>&1; then
             gh release edit Worldwide --notes "$NOTES"
           else
-            gh release create Worldwide --title "Worldwide EPG (28 regions + exact @feed IDs)" --notes "$NOTES"
+            gh release create Worldwide --title "Worldwide EPG (28 regions + exact feed IDs)" --notes "$NOTES"
           fi
           gh release upload Worldwide dist/worldwide.xml.gz dist/manifest.json --clobber
 
