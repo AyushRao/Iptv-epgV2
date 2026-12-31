@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-12-31T05:30:18Z",
+  "updated_at_utc": "2026-12-31T11:46:10Z",
+  "total_fetches": 25,
+  "totals": {
+    "jiotv": 5,
+    "open_epg_gz": 5,
+    "open_epg_xml": 0,
+    "worldwide": 15,
+    "legacy_xml": 0,
+    "legacy_gz": 0
+  },
+  "last_snapshot": {
+    "jiotv": {
+      "updated_at": "2026-12-31T05:30:47Z",
+      "count": 5
+    },
+    "open_epg_gz": {
+      "updated_at": "2026-12-31T05:30:20Z",
+      "count": 5
+    },
+    "open_epg_xml": {
+      "updated_at": "2026-12-31T05:30:30Z",
+      "count": 0
+    },
+    "worldwide": {
+      "updated_at": "2026-12-31T05:30:18Z",
+      "count": 15
+    },
+    "legacy_xml": {
+      "updated_at": "2026-12-31T05:30:45Z",
+      "count": 0
+    },
+    "legacy_gz": {
+      "updated_at": "2026-12-31T05:30:33Z",
+      "count": 0
+    }
+  },
+  "history": [
+    {
+      "at": "2026-12-31T11:46:10Z",
+      "elapsed_hours": 6.26,
+      "delta_total": 25,
+      "by_feed": {
+        "worldwide": 15,
+        "open_epg_gz": 5,
+        "jiotv": 5
+      }
+    }
+  ]
+}
