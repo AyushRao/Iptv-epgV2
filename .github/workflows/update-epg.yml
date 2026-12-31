@@ -84,6 +84,15 @@ jobs:
               assert len(seen_ch) >= min_ch and progs >= min_pr
           PY
 
+      - name: Snapshot download stats before replacing assets
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/update_stats.py \
+            --stats-path docs/stats.json \
+            --repo "${{ github.repository }}"
+
       - name: Publish Worldwide release (28 regions + exact feed IDs)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,3 +144,17 @@ jobs:
             gh release create EpgForGo --title "For JioTv-Go users" --notes "$NOTES" --latest
           fi
           gh release upload EpgForGo dist/epg.xml.gz dist/manifest.json --clobber
+
+      - name: Commit updated usage stats
+        continue-on-error: true
+        run: |
+          if git diff --quiet docs/stats.json; then
+            echo "No stats changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/stats.json
+          git commit -m "chore: update EPG usage stats"
+          git pull --rebase origin main
+          git push origin main
