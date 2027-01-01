@@ -1,39 +1,39 @@
 {
   "schema_version": 1,
   "started_at_utc": "2026-12-31T05:30:18Z",
-  "updated_at_utc": "2027-01-01T05:51:24Z",
-  "total_fetches": 73,
+  "updated_at_utc": "2027-01-01T19:35:37Z",
+  "total_fetches": 114,
   "totals": {
-    "jiotv": 20,
-    "open_epg_gz": 10,
-    "open_epg_xml": 4,
-    "worldwide": 37,
-    "legacy_xml": 2,
+    "jiotv": 25,
+    "open_epg_gz": 13,
+    "open_epg_xml": 6,
+    "worldwide": 64,
+    "legacy_xml": 6,
     "legacy_gz": 0
   },
   "last_snapshot": {
     "jiotv": {
-      "updated_at": "2026-12-31T19:39:51Z",
-      "count": 8
+      "updated_at": "2027-01-01T05:51:41Z",
+      "count": 5
     },
     "open_epg_gz": {
-      "updated_at": "2026-12-31T19:39:30Z",
-      "count": 1
+      "updated_at": "2027-01-01T05:51:33Z",
+      "count": 3
     },
     "open_epg_xml": {
-      "updated_at": "2026-12-31T19:39:30Z",
-      "count": 1
+      "updated_at": "2027-01-01T05:51:34Z",
+      "count": 2
     },
     "worldwide": {
-      "updated_at": "2026-12-31T19:39:27Z",
-      "count": 12
+      "updated_at": "2027-01-01T05:51:30Z",
+      "count": 27
     },
     "legacy_xml": {
-      "updated_at": "2026-12-31T19:39:48Z",
-      "count": 0
+      "updated_at": "2027-01-01T05:51:38Z",
+      "count": 4
     },
     "legacy_gz": {
-      "updated_at": "2026-12-31T19:39:33Z",
+      "updated_at": "2027-01-01T05:51:37Z",
       "count": 0
     }
   },
@@ -69,6 +69,18 @@
         "open_epg_xml": 1,
         "open_epg_gz": 1,
         "jiotv": 8
+      }
+    },
+    {
+      "at": "2027-01-01T19:35:37Z",
+      "elapsed_hours": 13.74,
+      "delta_total": 41,
+      "by_feed": {
+        "worldwide": 27,
+        "open_epg_xml": 2,
+        "open_epg_gz": 3,
+        "legacy_xml": 4,
+        "jiotv": 5
       }
     }
   ]
